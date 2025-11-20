@@ -1,48 +1,65 @@
 """
-Database Schemas
+Database Schemas for Fintech App
 
-Define your MongoDB collection schemas here using Pydantic models.
-These schemas are used for data validation in your application.
-
-Each Pydantic model represents a collection in your database.
-Model name is converted to lowercase for the collection name:
-- User -> "user" collection
-- Product -> "product" collection
-- BlogPost -> "blogs" collection
+Each Pydantic model below maps to a MongoDB collection. The collection name is the lowercase
+of the class name (e.g., User -> "user").
 """
+from typing import Optional, Literal, Dict, Any, List
+from pydantic import BaseModel, Field, EmailStr
 
-from pydantic import BaseModel, Field
-from typing import Optional
-
-# Example schemas (replace with your own):
 
 class User(BaseModel):
     """
     Users collection schema
-    Collection name: "user" (lowercase of class name)
+    Collection: "user"
     """
     name: str = Field(..., description="Full name")
-    email: str = Field(..., description="Email address")
-    address: str = Field(..., description="Address")
-    age: Optional[int] = Field(None, ge=0, le=120, description="Age in years")
-    is_active: bool = Field(True, description="Whether user is active")
+    email: EmailStr = Field(..., description="Email address")
+    phone: str = Field(..., description="E.164 formatted phone number")
+    password_hash: str = Field(..., description="BCrypt password hash")
+    role: Literal["user", "admin"] = Field("user", description="Access role")
+    is_email_verified: bool = Field(False, description="Email verification status")
+    is_phone_verified: bool = Field(False, description="Phone verification status")
+    kyc_status: Literal["unsubmitted", "pending", "approved", "rejected"] = Field(
+        "unsubmitted", description="KYC review state"
+    )
 
-class Product(BaseModel):
+
+class Kyc(BaseModel):
     """
-    Products collection schema
-    Collection name: "product" (lowercase of class name)
+    KYC documents
+    Collection: "kyc"
     """
-    title: str = Field(..., description="Product title")
-    description: Optional[str] = Field(None, description="Product description")
-    price: float = Field(..., ge=0, description="Price in dollars")
-    category: str = Field(..., description="Product category")
-    in_stock: bool = Field(True, description="Whether product is in stock")
+    user_id: str = Field(..., description="User ID (stringified ObjectId)")
+    doc_type: Literal["id_card", "passport", "driver_license", "proof_of_residence"]
+    file_name: str = Field(..., description="Stored filename")
+    file_url: str = Field(..., description="Public or internal file path")
+    status: Literal["pending", "approved", "rejected"] = Field("pending")
+    notes: Optional[str] = None
 
-# Add your own schemas here:
-# --------------------------------------------------
 
-# Note: The Flames database viewer will automatically:
-# 1. Read these schemas from GET /schema endpoint
-# 2. Use them for document validation when creating/editing
-# 3. Handle all database operations (CRUD) directly
-# 4. You don't need to create any database endpoints!
+class Transaction(BaseModel):
+    """
+    Generic transaction record for all services
+    Collection: "transaction"
+    """
+    user_id: str = Field(..., description="User ID (stringified ObjectId)")
+    type: Literal["send_money", "airtime", "school_fees", "electricity"]
+    amount: float = Field(..., ge=0)
+    currency: str = Field(..., description="ISO currency code (e.g., USD, ZAR, NGN)")
+    status: Literal["initiated", "processing", "completed", "failed"] = Field("initiated")
+    fees: float = Field(0, ge=0)
+    details: Dict[str, Any] = Field(default_factory=dict, description="Arbitrary metadata per type")
+
+
+class PaymentIntent(BaseModel):
+    """
+    Placeholder for payment intents with Stripe/Flutterwave style API
+    Collection: "paymentintent"
+    """
+    user_id: str
+    amount: float
+    currency: str
+    provider: Literal["stripe", "flutterwave", "placeholder"] = "placeholder"
+    status: Literal["requires_payment_method", "requires_confirmation", "succeeded", "canceled"] = "requires_payment_method"
+    client_secret: str
